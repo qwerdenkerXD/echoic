@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Echoic</title>
+<meta name="description" content="Ear trainer: it plays a note, you play it back.">
+<meta name="theme-color" content="#11131a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Echoic">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body data-phase="idle">
+
+<header class="bar">
+  <h1>Echoic</h1>
+  <button id="btn-settings" class="icon" aria-label="Settings">&#9881;</button>
+</header>
+
+<!-- Start gate: iOS requires a user gesture before audio and microphone -->
+<section id="start-screen" class="start">
+  <p class="lead">It plays a note. You play it back. Then the next one.</p>
+  <p class="fine">
+    The note's <em>name</em> stays hidden on purpose — reading "F3" would put you
+    straight back into symbol&nbsp;&rarr;&nbsp;fingers. Here the only input is the sound.
+  </p>
+  <button id="btn-start" class="primary">Start</button>
+  <p id="start-error" class="error" hidden></p>
+  <p class="fine">Needs microphone permission. Turn the ringer switch on and keep the volume up.</p>
+</section>
+
+<main id="trainer" hidden>
+  <div class="stage">
+    <div id="ring" class="ring">
+      <div id="target-name" class="target-name" hidden></div>
+      <div id="live" class="live"></div>
+    </div>
+    <div class="tuner-strip">
+      <div class="tick"></div>
+      <div id="needle" class="needle"></div>
+    </div>
+    <p id="status" class="status">&nbsp;</p>
+    <div class="meter"><div id="level" class="level"></div></div>
+  </div>
+
+  <div class="controls">
+    <button id="btn-replay" class="ctl">Replay</button>
+    <button id="btn-peek" class="ctl">Reveal</button>
+    <button id="btn-skip" class="ctl">Skip</button>
+    <button id="btn-pause" class="ctl">Pause</button>
+  </div>
+
+  <dl class="stats">
+    <div><dt>Rounds</dt><dd id="stat-rounds">0</dd></div>
+    <div><dt>Avg time</dt><dd id="stat-avg">&mdash;</dd></div>
+    <div><dt>Revealed</dt><dd id="stat-peeks">0</dd></div>
+  </dl>
+
+  <section id="diagnostics" class="diagnostics" hidden>
+    <h2>Diagnostics</h2>
+    <dl>
+      <div><dt>Pipeline</dt><dd id="diag-rate">&mdash;</dd></div>
+      <div><dt>Frequency</dt><dd id="diag-freq">&mdash;</dd></div>
+      <div><dt>Nearest note</dt><dd id="diag-note">&mdash;</dd></div>
+      <div><dt>Deviation</dt><dd id="diag-cents">&mdash;</dd></div>
+      <div><dt>YIN d&prime;</dt><dd id="diag-conf">&mdash;</dd></div>
+      <div><dt>Level</dt><dd id="diag-rms">&mdash;</dd></div>
+      <div><dt>Gate</dt><dd id="diag-gate">&mdash;</dd></div>
+    </dl>
+  </section>
+</main>
+
+<section id="settings" class="settings" hidden>
+  <header class="bar">
+    <h2>Settings</h2>
+    <button id="btn-close-settings" class="icon" aria-label="Close">&times;</button>
+  </header>
+
+  <div class="settings-body">
+    <fieldset>
+      <legend>Range</legend>
+      <label>Instrument <select id="set-preset"></select></label>
+      <label>Lowest note <select id="set-low"></select></label>
+      <label>Highest note <select id="set-high"></select></label>
+    </fieldset>
+
+    <fieldset>
+      <legend>Matching</legend>
+      <label class="check"><input type="checkbox" id="set-exact"> Require the exact octave</label>
+      <label>Tolerance <input type="range" id="set-tolerance" min="10" max="50" step="5">
+        <output id="set-tolerance-out"></output></label>
+      <label>Hold for <input type="range" id="set-stable" min="2" max="12" step="1">
+        <output id="set-stable-out"></output></label>
+      <label>Mic sensitivity <input type="range" id="set-sensitivity" min="1.5" max="10" step="0.5">
+        <output id="set-sensitivity-out"></output></label>
+      <label>Mains notch <select id="set-mains">
+        <option value="50">50 Hz (Europe)</option>
+        <option value="60">60 Hz (Americas)</option>
+        <option value="0">Off</option>
+      </select></label>
+    </fieldset>
+
+    <fieldset>
+      <legend>Reference tone</legend>
+      <label>Timbre <select id="set-timbre">
+        <option value="warm">Warm (audible on a phone speaker)</option>
+        <option value="sine">Pure sine</option>
+      </select></label>
+      <label>Length <input type="range" id="set-tone-seconds" min="0.4" max="4" step="0.1">
+        <output id="set-tone-seconds-out"></output></label>
+      <label>Volume <input type="range" id="set-volume" min="0" max="1" step="0.05"></label>
+      <label>Auto-replay after <input type="range" id="set-autoreplay" min="0" max="20" step="1">
+        <output id="set-autoreplay-out"></output></label>
+      <label>A<sub>4</sub> reference <input type="number" id="set-a4" min="392" max="466" step="0.5"> Hz</label>
+    </fieldset>
+
+    <fieldset>
+      <legend>Display</legend>
+      <label class="check"><input type="checkbox" id="set-show-target"> Show the target note's name</label>
+      <label class="check"><input type="checkbox" id="set-show-live"> Show what I'm playing</label>
+      <label class="check"><input type="checkbox" id="set-flats"> Use flats (B&flat;) instead of sharps</label>
+      <label class="check"><input type="checkbox" id="set-success-sound"> Confirmation blip</label>
+      <label class="check"><input type="checkbox" id="set-diagnostics"> Diagnostics panel</label>
+    </fieldset>
+
+    <p class="fine">
+      Showing either note name turns this back into a reading exercise. Leave them off
+      until you are stuck, then use <strong>Reveal</strong> for one round only.
+    </p>
+    <button id="set-reset" class="ctl wide">Reset to defaults</button>
+  </div>
+</section>
+
+<script type="module" src="src/app.js"></script>
+</body>
+</html>
