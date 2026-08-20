@@ -54,18 +54,95 @@ export async function micPermissionState() {
   }
 }
 
+/**
+ * Browser family. Order matters: Samsung Internet, Edge and Opera all put
+ * "Chrome/" in their user agent, so they must be tested first.
+ */
+export function browserFamily() {
+  const ua = navigator.userAgent || '';
+  if (/SamsungBrowser/.test(ua)) return 'samsung';
+  if (/\bEdgA?\//.test(ua)) return 'edge';
+  if (/\bOPR\/|\bOpera/.test(ua)) return 'opera';
+  if (/Firefox\/|FxiOS/.test(ua)) return 'firefox';
+  if (/CriOS|Chrome\//.test(ua)) return 'chrome';
+  if (/Safari\//.test(ua)) return 'safari';
+  return 'unknown';
+}
+
+/**
+ * How to install, for this browser on this platform.
+ *
+ * Deliberately not dependent on `beforeinstallprompt`: that event is
+ * Chromium-only, so relying on it would leave Firefox and others with no
+ * guidance at all. The button is an enhancement; these steps are the baseline.
+ */
+export function installSteps(platform = detectPlatform(), browser = browserFamily()) {
+  if (isStandalone()) return ['Already installed — you are running it now.'];
+
+  if (platform === 'ios') {
+    if (browser === 'safari') {
+      return ['Tap the Share button (the square with an arrow).',
+              'Choose “Add to Home Screen”, then Add.'];
+    }
+    return ['On iPhone and iPad, Safari installs web apps most reliably.',
+            'Open byfra.nz/echoic in Safari, then Share → “Add to Home Screen”.'];
+  }
+
+  if (platform === 'android') {
+    const byBrowser = {
+      chrome:  ['Open the ⋮ menu.', 'Tap “Install app” (or “Add to Home screen”).'],
+      edge:    ['Open the ⋯ menu.', 'Tap “Add to phone”.'],
+      samsung: ['Open the ☰ menu.', 'Tap “Add page to” → “Home screen”.'],
+      firefox: ['Open the ⋮ menu.', 'Tap “Add to Home screen” (or the install icon in the address bar).'],
+      opera:   ['Open the ⋮ menu.', 'Tap “Home screen”.'],
+    };
+    const steps = byBrowser[browser]
+      || ['Open your browser’s menu.', 'Look for “Install app” or “Add to Home screen”.'];
+    return steps.concat([
+      'Android may warn that the app “was built for an older version of Android”. '
+      + 'That notice is about the small package your browser generates, not about '
+      + 'Echoic itself, and it is safe to continue.',
+    ]);
+  }
+
+  const byBrowser = {
+    chrome: ['Click the install icon at the right of the address bar.',
+             'Or use the ⋮ menu → Cast, save and share → Install page as app.'],
+    edge:   ['Click the install icon in the address bar, or ⋯ menu → Apps → Install this site as an app.'],
+    opera:  ['Use the menu → Install Echoic.'],
+    firefox: ['Firefox on the desktop cannot install web apps — it runs in a tab, which works fine.',
+              'Bookmark it, or use Chrome, Edge or Opera if you want a separate window.'],
+    safari: ['Safari on macOS: File → Add to Dock.'],
+  };
+  return byBrowser[browser]
+    || ['Look for an install option in your browser’s menu or address bar.',
+        'It also works perfectly well in a normal tab.'];
+}
+
 const INSTALL_HINT = {
-  ios: 'To install: tap Share, then “Add to Home Screen”. '
-     + 'Keep the ringer switch on and the volume up.',
-  android: 'To install: use “Install app” or “Add to Home screen” in the browser menu. '
-         + 'Turn the media volume up.',
-  desktop: 'Runs in the browser. Install it from the address bar if you would rather have a window. '
-         + 'Turn the volume up.',
+  ios: 'Keep the ringer switch on and the volume up.',
+  android: 'Turn the media volume up.',
+  desktop: 'Turn the volume up. It runs fine in a tab.',
 };
 
 export function installHint(platform = detectPlatform()) {
   if (isStandalone()) return 'Installed and running from your home screen. Turn the volume up.';
   return INSTALL_HINT[platform] || INSTALL_HINT.desktop;
+}
+
+/** Optional APIs this browser lacks. Each one degrades, none is required. */
+export function missingOptionalFeatures() {
+  const missing = [];
+  if (!('wakeLock' in navigator)) missing.push('screen wake lock');
+  if (!(navigator.permissions && navigator.permissions.query)) missing.push('permission status');
+  if (!('onbeforeinstallprompt' in window)) missing.push('in-page install button');
+  return missing;
+}
+
+/** The one API with no fallback. Everything else is an enhancement. */
+export function audioWorkletSupported() {
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  return !!(Ctx && Ctx.prototype && 'audioWorklet' in Ctx.prototype);
 }
 
 /** Where a *blocked* microphone is unblocked, most-likely cause first. */

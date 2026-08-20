@@ -49,6 +49,13 @@ button { font: inherit; color: inherit; cursor: pointer; }
   margin: 18px 0; padding: 14px 16px; text-align: left;
   border: 1px solid #4a2b32; border-radius: var(--radius); background: #1d151a;
 }
+.help {
+  margin: 14px 0 0; padding: 10px 14px; text-align: left;
+  border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel);
+}
+.help summary { cursor: pointer; font-size: .92rem; color: var(--fg); }
+.help[open] summary { margin-bottom: 10px; }
+.help .steps { color: var(--dim); }
 .steps { margin: 0 0 12px; padding-left: 1.2em; color: var(--fg); font-size: .9rem; }
 .steps li { margin: 0 0 8px; }
 .steps li:last-child { margin-bottom: 0; }

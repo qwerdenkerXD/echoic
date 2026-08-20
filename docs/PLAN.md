@@ -32,9 +32,9 @@ Diagnostics panel on — it now reports the platform and the full pipeline
    between browser and installed app, and lead with Android's own app permission
    when no dialog appeared. Diagnostics reports the live permission state.
 
-**Open:** an Android install produced a warning whose text was not captured.
-Chrome considers the manifest clean (see VERIFY.md), so reproducing it needs the
-exact wording or a screenshot.
+**Closed:** the Android install warning was Android's WebAPK target-SDK notice,
+not a fault in the app. See VERIFY.md. The install steps now say so before it
+appears.
 
 If detection misbehaves, record a few sustained notes on the phone, drop the
 WAVs into `test/wav/` and replay them through `e2e.test.mjs`. That converts a
@@ -70,6 +70,9 @@ attacks the missing skill.
   the neighbouring semitone and make the drill meaningless.
 - **Monophonic only.** YIN reports one pitch; double stops or a piano chord are
   out of scope.
+- **Installing on Android always shows Android's older-version warning.** It
+  comes from the browser-generated package and cannot be suppressed from a web
+  app. Continuing past it is safe.
 - **Bluetooth mics are unusable** for this. Narrowband earbud mics do not carry
   a bassoon fundamental.
 - **The lowest notes depend on the mains notch.** See VERIFY.md.

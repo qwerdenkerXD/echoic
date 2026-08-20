@@ -17,10 +17,12 @@ a reading exercise — leave it off, and use **Reveal** only when genuinely stuc
 
 **Live: <https://byfra.nz/echoic/>**
 
-Installable on **iOS, Android and desktop**. On iOS, open it in Safari and use
-*Share → Add to Home Screen*; on Android and desktop Chrome the page offers an
-**Install app** button directly. Once installed it runs full-screen, keeps the
-screen awake while you practise, and works offline.
+Installable on **iOS, Android and desktop**, in any current browser. The start
+screen carries a *How do I install this?* panel with the steps for whichever
+browser you are actually using — Chrome, Firefox, Edge, Samsung Internet, Opera
+or Safari — because `beforeinstallprompt`, which powers the one-tap **Install
+app** button, only exists in Chromium. Once installed it runs full-screen, keeps
+the screen awake where that is supported, and works offline.
 
 ## Using it
 
@@ -185,6 +187,19 @@ lives in `src/platform.js` and is chosen at runtime.
 - Some devices refuse a stream they cannot configure. The app asks for raw audio
   first and steps down to plain `audio: true` rather than giving up; Diagnostics
   says which request succeeded.
+
+**Android's install warning is not about Echoic.** Installing a web app on
+Android makes the browser mint a small package (a WebAPK) on Google's servers,
+and Android may warn that it "was built for an older version of Android" and
+lacks "the latest privacy protections". That notice describes the generated
+package's target SDK, which is chosen by the browser's minting service; nothing
+in a web app can influence it. The install steps say so up front.
+
+**Nothing is required that only Chromium provides.** Wake lock, the permissions
+API and the install event are all enhancements, and `test/degradation.test.mjs`
+runs a full round with each of them deleted. The one hard requirement is
+`AudioWorklet`, which every current engine supports and whose absence is
+reported plainly rather than as a cryptic failure.
 
 **Installed apps have no address bar.** Advice that points at site settings is
 useless once the app is on the home screen, so the guidance switches to the

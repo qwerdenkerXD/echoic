@@ -12,6 +12,12 @@ const UA = {
   samsung: 'Mozilla/5.0 (Linux; Android 13; SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/23.0 Chrome/115.0.0.0 Mobile Safari/537.36',
   mac:    'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
   linux:  'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+  edgeAndroid: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36 EdgA/126.0.0.0',
+  operaAndroid: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36 OPR/79.0.0.0',
+  chromeIOS: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/126.0.0.0 Mobile/15E148 Safari/604.1',
+  firefoxDesktop: 'Mozilla/5.0 (X11; Linux x86_64; rv:127.0) Gecko/20100101 Firefox/127.0',
+  edgeDesktop: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36 Edg/126.0.0.0',
+  safariMac: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15',
 };
 
 function stub({ ua, touchPoints = 0, secure = true, standalone = false, permission = null }) {
@@ -44,7 +50,8 @@ const yes = (label, cond, detail = '') => {
 
 stub({ ua: UA.linux });
 const mod = await import('../src/platform.js');
-const { detectPlatform, installHint, explainMicError, isSecure, isStandalone, micPermissionState } = mod;
+const { detectPlatform, browserFamily, installHint, installSteps, explainMicError,
+        isSecure, isStandalone, micPermissionState } = mod;
 
 console.log('platform detection');
 stub({ ua: UA.iphone });               eq('iPhone', detectPlatform(), 'ios');
@@ -55,6 +62,50 @@ stub({ ua: UA.androidFirefox });       eq('Android Firefox', detectPlatform(), '
 stub({ ua: UA.samsung });              eq('Samsung Internet', detectPlatform(), 'android');
 stub({ ua: UA.linux });                eq('Linux desktop', detectPlatform(), 'desktop');
 
+console.log('\nbrowser family (Samsung/Edge/Opera all claim to be Chrome)');
+stub({ ua: UA.androidChrome });   eq('Chrome Android', browserFamily(), 'chrome');
+stub({ ua: UA.edgeAndroid });     eq('Edge Android', browserFamily(), 'edge');
+stub({ ua: UA.operaAndroid });    eq('Opera Android', browserFamily(), 'opera');
+stub({ ua: UA.samsung });         eq('Samsung Internet', browserFamily(), 'samsung');
+stub({ ua: UA.androidFirefox });  eq('Firefox Android', browserFamily(), 'firefox');
+stub({ ua: UA.chromeIOS });       eq('Chrome on iOS', browserFamily(), 'chrome');
+stub({ ua: UA.safariMac });       eq('Safari', browserFamily(), 'safari');
+stub({ ua: UA.firefoxDesktop });  eq('Firefox desktop', browserFamily(), 'firefox');
+stub({ ua: UA.edgeDesktop });     eq('Edge desktop', browserFamily(), 'edge');
+
+console.log('\ninstall steps exist for every browser, on every platform');
+{
+  const browsers = ['chrome', 'firefox', 'edge', 'samsung', 'opera', 'safari', 'unknown'];
+  stub({ ua: UA.androidChrome });
+  let bad = 0;
+  for (const platform of ['android', 'ios', 'desktop']) {
+    for (const b of browsers) {
+      const steps = installSteps(platform, b);
+      if (!steps.length || steps.some((x) => !x || !x.trim())) {
+        console.log(`  FAIL empty steps for ${platform}/${b}`); bad++;
+      }
+    }
+  }
+  yes('no platform/browser combination is left without guidance', bad === 0);
+  yes('Android Chrome names its menu item',
+      installSteps('android', 'chrome').join(' ').includes('Install app'));
+  yes('Samsung Internet gets its own wording',
+      installSteps('android', 'samsung').join(' ').includes('Add page to'));
+  yes('Edge Android gets its own wording',
+      installSteps('android', 'edge').join(' ').includes('Add to phone'));
+  yes('Firefox desktop is told it cannot install, not given fake steps',
+      installSteps('desktop', 'firefox').join(' ').includes('cannot install'));
+  yes('iOS non-Safari is redirected to Safari',
+      installSteps('ios', 'chrome').join(' ').includes('Safari'));
+  yes('unknown browser still gets generic guidance',
+      installSteps('desktop', 'unknown').join(' ').length > 20);
+  yes('Android install steps pre-empt the older-Android warning',
+      installSteps('android', 'chrome').join(' ').includes('older version of Android'));
+  stub({ ua: UA.androidChrome, standalone: true });
+  yes('already installed says so instead of giving steps',
+      installSteps('android', 'chrome')[0].includes('Already installed'));
+}
+
 console.log('\nstandalone detection and install hints');
 stub({ ua: UA.androidChrome, standalone: true });
 eq('display-mode standalone detected', isStandalone(), true);
@@ -63,7 +114,11 @@ stub({ ua: UA.androidChrome, standalone: false });
 yes('Android browser mentions media volume', installHint('android').includes('media volume'));
 yes('Android never mentions the ringer switch', !installHint('android').includes('ringer'));
 yes('Android never mentions Safari', !installHint('android').includes('Safari'));
-yes('iOS mentions Add to Home Screen', installHint('ios').includes('Add to Home Screen'));
+// Install instructions live in installSteps(); the hint now only carries the
+// volume advice, which is what differs per platform.
+yes('iOS Safari steps say Add to Home Screen',
+    installSteps('ios', 'safari').join(' ').includes('Add to Home Screen'));
+yes('iOS hint mentions the ringer switch', installHint('ios').includes('ringer'));
 
 const denied = { name: 'NotAllowedError' };
 const first = (h) => h.steps[0];

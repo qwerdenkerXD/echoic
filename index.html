@@ -30,6 +30,10 @@
   </p>
   <button id="btn-start" class="primary">Start</button>
   <button id="btn-install" class="ctl wide" hidden>Install app</button>
+  <details id="install-help" class="help">
+    <summary>How do I install this?</summary>
+    <ol id="install-steps" class="steps"></ol>
+  </details>
   <div id="start-error" class="error-box" hidden>
     <p id="start-error-title" class="error"></p>
     <ol id="start-error-steps" class="steps"></ol>
@@ -70,6 +74,7 @@
     <h2>Diagnostics</h2>
     <dl>
       <div><dt>Platform</dt><dd id="diag-platform">&mdash;</dd></div>
+      <div><dt>Browser</dt><dd id="diag-browser">&mdash;</dd></div>
       <div><dt>Mic request</dt><dd id="diag-mic">&mdash;</dd></div>
       <div><dt>Pipeline</dt><dd id="diag-rate">&mdash;</dd></div>
       <div><dt>Frequency</dt><dd id="diag-freq">&mdash;</dd></div>

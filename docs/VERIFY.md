@@ -33,6 +33,7 @@ BASE_URL=https://byfra.nz/echoic node e2e.test.mjs   # against the deployment
 | Platform advice | `platform.test.mjs` | iPhone / iPadOS / Android Chrome / Firefox / Samsung Internet / desktop detection, and that iOS advice never leaks to Android (no "ringer", no "Safari") or vice versa |
 | Android parity | `android.test.mjs` | Real Chromium with an Android UA, **and with the AudioContext forced to 16 kHz**: Bb1, G2 and C5 all match, no page errors |
 | Permission failures | `permissions.test.mjs` | Denial in a tab and in a **real standalone window** (`--app=`, genuine `display-mode: standalone`); the constraint ladder stepping down twice and still detecting; a denial never retried |
+| Browser independence | `degradation.test.mjs` | A full round completes with `wakeLock`, `navigator.permissions` and `beforeinstallprompt` all deleted; install steps still render for Firefox, Samsung Internet, Edge and Safari user agents |
 | Installability | `manifest.test.mjs` | Chrome's own `Page.getAppManifest` and `getInstallabilityErrors`; every icon and screenshot fetched; SW active and scoping start_url; **shell loads offline** |
 
 Negative controls are not optional here. A matcher that always says yes looks
@@ -53,12 +54,14 @@ audio is synthetic. Android is covered by an emulated user agent and a forced
 - **Android hardware.** The UA, the 16 kHz context and standalone mode are all
   simulated in desktop Chromium. Real device audio routing, speaker level and
   mic behaviour are untested.
-- **The Android install warning reported on 2026-08-21 is unexplained.** Chrome
-  reports the manifest as clean and installable, all assets resolve, the service
-  worker is active and the shell loads offline. The manifest has since been made
-  path-independent (no hardcoded `/echoic/`, `id` omitted so identity defaults
-  to `start_url`) and given screenshots, but without the exact warning text the
-  cause is not confirmed.
+- **The Android install warning is explained but not fixable here.** It said the
+  app "was built for an older version of Android" and did not meet current
+  privacy requirements. That is Android's `targetSdkVersion` notice about the
+  WebAPK the browser mints on Google's servers, not about anything this
+  repository controls; Chrome reports the manifest itself as clean and
+  installable. The install steps now pre-empt the warning rather than pretending
+  it will not appear. The manifest was nonetheless made path-independent (no
+  hardcoded `/echoic/`, `id` omitted so identity defaults to `start_url`).
 - **A real bassoon into a real phone mic.** The synthetic model has a weak
   fundamental and formants at 440/1180 Hz; a real reed, a real room and a real
   mic will differ. Turn on Diagnostics on the device to see frequency, cents,

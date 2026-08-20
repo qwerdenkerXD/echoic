@@ -2,12 +2,15 @@ import { midiToFreq, midiName, midiPitchClass, matchesTarget, freqToMidi, centsO
 import { Detector, requestMicrophone } from './detector.js';
 import { ToneEngine } from './tone.js';
 import { PRESETS, DEFAULTS, loadSettings, saveSettings, resetSettings } from './settings.js';
-import { detectPlatform, installHint, explainMicError, isSecure, isStandalone, micPermissionState }
-  from './platform.js';
+import {
+  detectPlatform, browserFamily, installHint, installSteps, explainMicError,
+  isSecure, isStandalone, micPermissionState, missingOptionalFeatures, audioWorkletSupported,
+} from './platform.js';
 
 const $ = (id) => document.getElementById(id);
 
 const PLATFORM = detectPlatform();
+const BROWSER = browserFamily();
 
 const MAX_MISSES = 2;          // dead frames tolerated inside a held note
 const MAX_SPREAD_CENTS = 300;  // wider than this is a slide, not a note
@@ -59,6 +62,10 @@ async function startSession() {
     }
     const resuming = ctx.state === 'suspended' ? ctx.resume() : Promise.resolve();
 
+    if (!audioWorkletSupported()) {
+      throw Object.assign(new Error('AudioWorklet unavailable'), { name: 'NoAudioWorklet' });
+    }
+
     const { stream, relaxed } = await requestMicrophone();
     await resuming;
     tone.setVolume(state.settings.volume);
@@ -71,7 +78,10 @@ async function startSession() {
       `${info.sampleRate} Hz /${info.decimation} -> ${info.decimatedRate.toFixed(0)} Hz | ` +
       `${info.fMin.toFixed(1)}-${info.fMax.toFixed(0)} Hz | ${info.windowMs.toFixed(0)} ms window`;
     $('diag-platform').textContent =
-      `${PLATFORM}${isStandalone() ? ' (installed)' : ' (browser)'} | ${navigator.userAgent.slice(0, 48)}`;
+      `${PLATFORM}${isStandalone() ? ' (installed)' : ' (browser)'}`;
+    const missing = missingOptionalFeatures();
+    $('diag-browser').textContent =
+      `${BROWSER}${missing.length ? ' — no ' + missing.join(', ') : ' — all optional APIs present'}`;
     $('diag-mic').textContent = relaxed
       ? 'fallback constraints — device audio processing may be active'
       : 'raw (processing disabled)';
@@ -92,11 +102,17 @@ function hideStartError() {
 
 /** Render the structured advice, and say plainly what the browser reports. */
 async function showStartError(err) {
-  const help = explainMicError(err, {
-    platform: PLATFORM,
-    standalone: isStandalone(),
-    noPromptShown: !!(err && err.noPromptShown),
-  });
+  const help = (err && err.name === 'NoAudioWorklet')
+    ? {
+        title: 'This browser cannot run the pitch detector.',
+        steps: ['Echoic needs AudioWorklet, which every current browser supports.',
+                'Update your browser, or try Chrome, Firefox, Edge or Safari.'],
+      }
+    : explainMicError(err, {
+        platform: PLATFORM,
+        standalone: isStandalone(),
+        noPromptShown: !!(err && err.noPromptShown),
+      });
   $('start-error-title').textContent = help.title;
   const list = $('start-error-steps');
   list.innerHTML = '';
@@ -105,7 +121,7 @@ async function showStartError(err) {
     li.textContent = step;
     list.appendChild(li);
   }
-  const state = await micPermissionState();
+  const state = (err && err.name === 'NoAudioWorklet') ? 'unknown' : await micPermissionState();
   if (state !== 'unknown') {
     const li = document.createElement('li');
     li.textContent = `The browser currently reports microphone permission as “${state}”.`;
@@ -494,8 +510,21 @@ window.addEventListener('appinstalled', () => {
   $('btn-install').hidden = true;
 });
 
+/** Always available, and never dependent on a Chromium-only install event. */
+function renderInstallHelp() {
+  const list = $('install-steps');
+  list.innerHTML = '';
+  for (const step of installSteps(PLATFORM, BROWSER)) {
+    const li = document.createElement('li');
+    li.textContent = step;
+    list.appendChild(li);
+  }
+  $('install-help').hidden = isStandalone();
+}
+
 function wire() {
   $('platform-hint').textContent = installHint(PLATFORM);
+  renderInstallHelp();
   if (!isSecure()) showStartError(null);
   $('btn-retry').addEventListener('click', startSession);
   $('btn-install').addEventListener('click', async () => {

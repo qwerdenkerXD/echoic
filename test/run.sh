@@ -24,6 +24,7 @@ if node -e "require.resolve('playwright-core')" 2>/dev/null; then
   run "android parity"          node android.test.mjs
   run "permission failures"     node permissions.test.mjs
   run "manifest + offline"      node manifest.test.mjs
+  run "browser independence"    node degradation.test.mjs
   kill $srv 2>/dev/null
 else
   echo; echo "=== browser suites SKIPPED (npm i playwright-core) ==="
