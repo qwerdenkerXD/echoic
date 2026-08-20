@@ -19,6 +19,7 @@ BASE_URL=https://byfra.nz/echoic node e2e.test.mjs   # against the deployment
 | Note maths | `music.test.mjs`, 30 assertions | Frequencies, cents, names, the octave toggle both ways, non-440 references, zero/negative guards |
 | Detector range | `detector-accuracy.test.mjs` | 51.9–1200 Hz at 48 kHz, 51.8–1225 Hz at 44.1 kHz; 85 / 93 ms window |
 | Pitch accuracy | Synthetic bassoon Bb1→C5, both sample rates, fundamental removed by a 70 Hz highpass | Median error **under 1 cent** throughout, **zero octave errors** |
+| Noise, detuning, vibrato, quiet playing, false positives | `detector-stress.test.mjs` | See the four rows below |
 | Noise | G2 with additive noise to 0.25 amplitude | −0.3 cents, no octave errors |
 | Detuning | −45 to +45 cents off G2 | Tracked to within **0.01 cents** |
 | Quiet playing | Amplitude scaled to 1 % | Still detected at RMS 0.0013 |

@@ -124,6 +124,31 @@ npm install          # playwright-core, for the browser suites only
   note in the wrong octave must *not* advance the round.
 - `controls.test.mjs` — Replay / Reveal / Skip / Pause, auto-replay, and
   settings persistence.
+- `sample-rates.test.mjs` — 8 kHz to 96 kHz. Decimation and the anti-alias
+  cutoff are derived from the device's rate, so this checks every rate lands
+  within 2 cents with no octave errors, and that the cutoff never reaches the
+  decimated Nyquist.
+- `platform.test.mjs` — platform and browser detection against real user-agent
+  strings, and that install and microphone advice never leaks across platforms
+  (no "ringer switch" on Android, no "address bar" for an installed app).
+- `android.test.mjs` — the real page in Chromium with an Android user agent,
+  **and with the AudioContext forced to 16 kHz**, matching Bb1, G2 and C5.
+- `permissions.test.mjs` — microphone denial in a tab and in a genuine
+  standalone window (`--app=`), the constraint ladder stepping down, and the
+  guarantee that a denial is never retried into a second prompt.
+- `manifest.test.mjs` — Chrome's own manifest and installability diagnostics,
+  every icon and screenshot fetched, service-worker scope, and that the shell
+  still loads **offline**.
+- `degradation.test.mjs` — a full round with `wakeLock`, `navigator.permissions`
+  and `beforeinstallprompt` deleted, so nothing Chromium-only can become a
+  requirement by accident.
+
+Every suite also accepts `BASE_URL` to run against a deployment rather than the
+local server:
+
+```sh
+BASE_URL=https://byfra.nz/echoic node test/manifest.test.mjs
+```
 
 ## Deployment
 

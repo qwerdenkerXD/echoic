@@ -8,11 +8,17 @@ waits, and advances on a match. Bassoon and both voice presets are verified;
 see [VERIFY.md](VERIFY.md).
 
 **Platform-independent** as of 2026-08-21: installable on iOS, Android and
-desktop, with install and microphone guidance chosen at runtime, and decimation
-derived from the device's actual sample rate rather than assuming 44.1/48 kHz.
+desktop in any current browser. Install and microphone guidance are chosen at
+runtime from platform, browser and `display-mode`; decimation is derived from
+the device's actual sample rate; and nothing Chromium-only is required.
 
-The one thing standing between "works" and "known to work" is a real device.
-Nothing has been exercised on phone hardware of either kind.
+**First real-hardware run (Android, 2026-08-21)** found two faults, both closed:
+microphone advice pointed at an address bar an installed app does not have, and
+Android's WebAPK install warning looked like an app fault when it is not one.
+See VERIFY.md.
+
+The gap that remains is a working practice session on a real phone: the fixes
+above were verified in emulation, not on hardware.
 
 ## Next: on-device shakedown
 
