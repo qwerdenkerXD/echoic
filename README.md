@@ -84,6 +84,13 @@ Three details are specific to this instrument and this platform:
 The app also stops its own tone and suspends the detector for ~250 ms afterwards,
 so it can never hear itself and score a match against its own speaker.
 
+## Project docs
+
+- [`docs/VERIFY.md`](docs/VERIFY.md) — what has been measured, with numbers, and
+  what has not. Read it before touching the detector or the match rule.
+- [`docs/PLAN.md`](docs/PLAN.md) — current state, the on-device shakedown that
+  comes next, and the arc from single notes towards melodies.
+
 ## Verification
 
 ```sh
