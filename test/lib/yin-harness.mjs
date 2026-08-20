@@ -13,7 +13,11 @@ class AudioWorkletProcessorShim {
   constructor() { this.port = new MessagePortShim(); }
 }
 
-export function loadProcessor(sampleRate) {
+/** Mirrors src/detector.js so the harness builds the same graph the app does. */
+export const decimationFor = (sr) => Math.max(1, Math.round(sr / 12000));
+export const lowpassFor = (sr) => Math.min(3400, (sr / decimationFor(sr)) * 0.31);
+
+export function loadProcessor(sampleRate, dec = decimationFor(sampleRate)) {
   let Klass = null;
   const registerProcessor = (_name, k) => { Klass = k; };
   const fn = new Function(
@@ -21,7 +25,7 @@ export function loadProcessor(sampleRate) {
     src + '\n//# sourceURL=yin-processor.js'
   );
   fn(sampleRate, registerProcessor, AudioWorkletProcessorShim);
-  return new Klass();
+  return new Klass({ processorOptions: { dec } });
 }
 
 // ---- RBJ biquad, mirrors what detector.js puts in front of the worklet ----
@@ -88,9 +92,10 @@ function biquadNotch(fc, sr, Q = 8) {
 /** `notchHz` > 0 inserts the mains notch, matching detector.js's real graph. */
 export function detect(signal, sr, { notchHz = 0 } = {}) {
   const proc = loadProcessor(sr);
+  const cutoff = lowpassFor(sr);
   const hp = biquadHighpass(30, sr);
   const notch = notchHz > 0 ? biquadNotch(notchHz, sr) : null;
-  const lp = [biquadLowpass(3400, sr), biquadLowpass(3400, sr), biquadLowpass(3400, sr)];
+  const lp = [biquadLowpass(cutoff, sr), biquadLowpass(cutoff, sr), biquadLowpass(cutoff, sr)];
   const results = [];
   const QUANTUM = 128;
   for (let off = 0; off + QUANTUM <= signal.length; off += QUANTUM) {

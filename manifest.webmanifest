@@ -1,4 +1,5 @@
 {
+  "id": "/echoic/",
   "name": "Echoic",
   "short_name": "Echoic",
   "description": "An ear trainer that plays a note and waits for you to play it back.",

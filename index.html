@@ -29,8 +29,10 @@
     straight back into symbol&nbsp;&rarr;&nbsp;fingers. Here the only input is the sound.
   </p>
   <button id="btn-start" class="primary">Start</button>
+  <button id="btn-install" class="ctl wide" hidden>Install app</button>
   <p id="start-error" class="error" hidden></p>
-  <p class="fine">Needs microphone permission. Turn the ringer switch on and keep the volume up.</p>
+  <p class="fine">Needs microphone permission.</p>
+  <p class="fine" id="platform-hint"></p>
 </section>
 
 <main id="trainer" hidden>
@@ -63,6 +65,7 @@
   <section id="diagnostics" class="diagnostics" hidden>
     <h2>Diagnostics</h2>
     <dl>
+      <div><dt>Platform</dt><dd id="diag-platform">&mdash;</dd></div>
       <div><dt>Pipeline</dt><dd id="diag-rate">&mdash;</dd></div>
       <div><dt>Frequency</dt><dd id="diag-freq">&mdash;</dd></div>
       <div><dt>Nearest note</dt><dd id="diag-note">&mdash;</dd></div>

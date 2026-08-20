@@ -17,8 +17,10 @@ a reading exercise — leave it off, and use **Reveal** only when genuinely stuc
 
 **Live: <https://byfra.nz/echoic/>**
 
-Installable: open it in Safari on iOS and *Share → Add to Home Screen*. It then
-runs full-screen, keeps the screen awake while you practise, and works offline.
+Installable on **iOS, Android and desktop**. On iOS, open it in Safari and use
+*Share → Add to Home Screen*; on Android and desktop Chrome the page offers an
+**Install app** button directly. Once installed it runs full-screen, keeps the
+screen awake while you practise, and works offline.
 
 ## Using it
 
@@ -144,15 +146,38 @@ BASE_URL=https://byfra.nz/echoic node test/e2e.test.mjs
 To ship a change, bump `CACHE` in `sw.js`; otherwise the service worker will
 keep serving the old shell.
 
-## Known device caveats
+## Platform notes
+
+Nothing in the audio engine is platform-specific. What differs is installation,
+how the microphone is granted, and which volume control matters — all of which
+lives in `src/platform.js` and is chosen at runtime.
+
+**Any platform**
+
+- The page must be served over **HTTPS**. `getUserMedia` does not exist on an
+  insecure origin, and the app says so explicitly rather than failing silently.
+- Bluetooth earbuds are a bad idea here: their microphones are narrowband and
+  will not deliver a usable bassoon fundamental. Use the device's own mic.
+
+**iOS**
 
 - Microphone access inside a home-screen web app needs **iOS 14.3+**.
 - If the tone sounds thin or quiet, check the ringer switch and volume. The app
-  asks for the `play-and-record` audio session on iOS 16.4+ so that playback
-  keeps using the speaker while the mic is open; on older versions audio may be
-  routed to the earpiece instead.
-- Bluetooth earbuds are a bad idea here: their microphones are narrowband and
-  will not deliver a usable bassoon fundamental. Use the phone's own mic.
+  asks for the `play-and-record` audio session on iOS 16.4+ so playback keeps
+  using the speaker while the mic is open; on older versions audio may be routed
+  to the earpiece instead.
+- iOS has no install prompt, so the **Install app** button never appears there;
+  the page gives the Share-menu instructions instead.
+
+**Android**
+
+- Devices may open the microphone at **16 kHz** rather than 44.1/48 kHz.
+  Decimation and the anti-alias cutoff are derived from the actual rate for
+  exactly this reason — see `docs/VERIFY.md`, where a fixed factor is shown
+  reporting C5 an octave low at 16 kHz.
+- Turn up the **media** volume, not the ringer volume.
+- `NotReadableError` ("microphone is busy") is more common here than elsewhere;
+  another app holding the mic is the usual cause, and the app names that.
 
 ## Prior art in this repo family
 

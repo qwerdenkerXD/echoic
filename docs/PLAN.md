@@ -3,22 +3,31 @@
 ## Where it stands
 
 **M1 — single notes: done and deployed** (2026-08-20). Live at
-<https://byfra.nz/echoic/>, installable from Safari via *Add to Home Screen*.
-It plays a random note in the configured range, waits, and advances on a match.
-Bassoon and both voice presets are verified; see [VERIFY.md](VERIFY.md).
+<https://byfra.nz/echoic/>. It plays a random note in the configured range,
+waits, and advances on a match. Bassoon and both voice presets are verified;
+see [VERIFY.md](VERIFY.md).
 
-The one thing standing between "works" and "known to work" is a phone. Nothing
-iOS-specific has been exercised on hardware.
+**Platform-independent** as of 2026-08-21: installable on iOS, Android and
+desktop, with install and microphone guidance chosen at runtime, and decimation
+derived from the device's actual sample rate rather than assuming 44.1/48 kHz.
+
+The one thing standing between "works" and "known to work" is a real device.
+Nothing has been exercised on phone hardware of either kind.
 
 ## Next: on-device shakedown
 
-Before building anything further, run it on the iPhone and check, in order:
+Before building anything further, run it on a real device and check, in order.
+Diagnostics panel on — it now reports the platform and the full pipeline
+(`48000 Hz /4 -> 12000 Hz | …`), which answers most questions at a glance:
 
-1. Mic permission is granted inside the **home-screen** app, not just Safari.
+1. Mic permission is granted inside the **installed** app, not just the browser.
 2. The reference tone is loud enough on the speaker with the mic open — this is
    the likeliest failure, and the symptom is a thin or quiet tone.
-3. A real bassoon actually matches, low Bb1 included. Diagnostics panel on.
+3. A real bassoon actually matches, low Bb1 included.
 4. The screen stays awake through a practice session.
+5. **On Android specifically:** check the sample rate the pipeline reports. If
+   it is 16 kHz, the adaptive decimation is doing its job; if high notes still
+   misbehave there, that is the first place to look.
 
 If detection misbehaves, record a few sustained notes on the phone, drop the
 WAVs into `test/wav/` and replay them through `e2e.test.mjs`. That converts a

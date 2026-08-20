@@ -2,8 +2,11 @@ import { midiToFreq, midiName, midiPitchClass, matchesTarget, freqToMidi, centsO
 import { Detector } from './detector.js';
 import { ToneEngine } from './tone.js';
 import { PRESETS, DEFAULTS, loadSettings, saveSettings, resetSettings } from './settings.js';
+import { detectPlatform, installHint, explainMicError, isSecure } from './platform.js';
 
 const $ = (id) => document.getElementById(id);
+
+const PLATFORM = detectPlatform();
 
 const MAX_MISSES = 2;          // dead frames tolerated inside a held note
 const MAX_SPREAD_CENTS = 300;  // wider than this is a slide, not a note
@@ -57,8 +60,9 @@ async function startSession() {
     detector.onPitch = onPitch;
 
     $('diag-rate').textContent =
-      `${info.sampleRate} Hz -> ${info.decimatedRate.toFixed(0)} Hz | ` +
+      `${info.sampleRate} Hz /${info.decimation} -> ${info.decimatedRate.toFixed(0)} Hz | ` +
       `${info.fMin.toFixed(1)}-${info.fMax.toFixed(0)} Hz | ${info.windowMs.toFixed(0)} ms window`;
+    $('diag-platform').textContent = `${PLATFORM} | ${navigator.userAgent.slice(0, 60)}`;
 
     requestWakeLock();
     $('start-screen').hidden = true;
@@ -66,10 +70,7 @@ async function startSession() {
     nextRound();
   } catch (err) {
     setStatus('');
-    const msg = String(err && err.name === 'NotAllowedError'
-      ? 'Microphone permission was denied. Allow it in Settings > Safari, then reload.'
-      : (err && err.message) || err);
-    $('start-error').textContent = msg;
+    $('start-error').textContent = explainMicError(err, PLATFORM);
     $('start-error').hidden = false;
   }
 }
@@ -442,7 +443,31 @@ function wireSettings() {
 
 // ------------------------------------------------------------------------ boot
 
+/** Android and desktop Chrome offer a real install prompt; iOS does not. */
+let installPrompt = null;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  installPrompt = e;
+  $('btn-install').hidden = false;
+});
+window.addEventListener('appinstalled', () => {
+  installPrompt = null;
+  $('btn-install').hidden = true;
+});
+
 function wire() {
+  $('platform-hint').textContent = installHint(PLATFORM);
+  if (!isSecure()) {
+    $('start-error').textContent = explainMicError(null, PLATFORM);
+    $('start-error').hidden = false;
+  }
+  $('btn-install').addEventListener('click', async () => {
+    if (!installPrompt) return;
+    installPrompt.prompt();
+    await installPrompt.userChoice.catch(() => {});
+    installPrompt = null;
+    $('btn-install').hidden = true;
+  });
   $('btn-start').addEventListener('click', startSession);
   $('btn-replay').addEventListener('click', replayNow);
   $('btn-skip').addEventListener('click', skipRound);

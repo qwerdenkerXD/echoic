@@ -10,9 +10,15 @@
  *
  * The input is expected to be band-limited already (the graph puts biquads in
  * front of this node); decimation here is a plain sample drop.
+ *
+ * The decimation factor is derived from the actual sample rate rather than
+ * hardcoded. Desktop and iOS hand out 44.1 or 48 kHz, but an Android device may
+ * open the mic at 16 kHz; a fixed factor of 4 would then put the anti-alias
+ * filter above the decimated Nyquist and fold harmonics onto non-harmonic
+ * frequencies, which is exactly what breaks YIN.
  */
 
-const DEC = 4;            // decimation factor
+const TARGET_DEC_RATE = 12000;   // Hz, what we aim to decimate down to
 const F_MIN = 52;         // Hz. Below Bb1 (58.27) with room for a flat reed.
 const F_MAX = 1200;       // Hz. Above C6.
 const W_DEC = 1024;       // analysis window, decimated samples
@@ -21,14 +27,22 @@ const W_FULL = 2048;      // refinement window, full-rate samples
 const THRESHOLD = 0.15;   // YIN absolute threshold
 const CONF_LIMIT = 0.55;  // above this d'(tau) we call it unvoiced
 
+/** Decimation factor for a given rate. Must match detector.js, which sizes the
+ *  anti-alias filter from the same number. */
+function decimationFor(sr) {
+  return Math.max(1, Math.round(sr / TARGET_DEC_RATE));
+}
+
 class YinProcessor extends AudioWorkletProcessor {
-  constructor() {
+  constructor(options) {
     super();
-    this.srDec = sampleRate / DEC;
+    const opts = (options && options.processorOptions) || {};
+    this.dec = opts.dec > 0 ? opts.dec : decimationFor(sampleRate);
+    this.srDec = sampleRate / this.dec;
 
     this.tauMaxDec = Math.min(W_DEC - 1, Math.ceil(this.srDec / F_MIN));
     this.tauMinDec = Math.max(2, Math.floor(this.srDec / F_MAX));
-    this.tauMaxFull = this.tauMaxDec * DEC + DEC;
+    this.tauMaxFull = this.tauMaxDec * this.dec + this.dec;
 
     this.decLen = W_DEC + this.tauMaxDec;
     this.fullLen = W_FULL + this.tauMaxFull;
@@ -48,6 +62,7 @@ class YinProcessor extends AudioWorkletProcessor {
     this.port.postMessage({
       type: 'ready',
       sampleRate,
+      decimation: this.dec,
       decimatedRate: this.srDec,
       fMin: this.srDec / this.tauMaxDec,
       fMax: this.srDec / this.tauMinDec,
@@ -69,7 +84,7 @@ class YinProcessor extends AudioWorkletProcessor {
     const scratch = this.scratch || (this.scratch = new Float32Array(n));
     for (let i = 0; i < n; i++) {
       if (this.decPhase === 0) scratch[produced++] = chan[i];
-      this.decPhase = (this.decPhase + 1) % DEC;
+      this.decPhase = (this.decPhase + 1) % this.dec;
     }
     if (produced > 0) {
       this.decBuf.copyWithin(0, produced);
@@ -138,22 +153,24 @@ class YinProcessor extends AudioWorkletProcessor {
     // Step 4: parabolic interpolation on the coarse curve.
     const tauDec = parabolic(cmnd, tauEst, tauMin, tauMax);
 
-    // Step 5: refine at the full sample rate around DEC * tauDec.
-    const freq = this.refine(tauDec * DEC);
+    // Step 5: refine at the full sample rate around dec * tauDec. With dec == 1
+    // the coarse pass already ran at full rate and this simply polishes it.
+    const freq = this.refine(tauDec * this.dec);
 
     this.port.postMessage({ type: 'pitch', freq, confidence, rms });
   }
 
   /** Minimise the raw squared-difference function near `centre` at full rate. */
   refine(centre) {
-    const span = DEC + 1;
+    const span = this.dec + 1;
     const lo = Math.max(1, Math.round(centre) - span);
     const hi = Math.min(this.tauMaxFull, Math.round(centre) + span);
     if (hi - lo < 2) return sampleRate / centre;
 
     const buf = this.fullBuf;
     const base = this.fullLen - W_FULL - this.tauMaxFull;
-    const d = this.refineScratch || (this.refineScratch = new Float32Array(4 * DEC + 8));
+    const d = this.refineScratch
+      || (this.refineScratch = new Float32Array(4 * this.dec + 8));
     let bestIdx = 0;
     let bestVal = Infinity;
 

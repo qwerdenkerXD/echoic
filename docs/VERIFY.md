@@ -29,6 +29,9 @@ BASE_URL=https://byfra.nz/echoic node e2e.test.mjs   # against the deployment
 | Vibrato (voice) | ±30 / ±50 / ±80 / ±120 cents | Matches to ±80c; ±120c correctly refused as a slide |
 | End to end | `e2e.test.mjs`, real Chromium, fake microphone, run against the live site | 6/6, **including two negative controls** |
 | Controls | `controls.test.mjs` | 13/13: Replay, Reveal, Skip, Pause, auto-replay, settings persistence, no page errors |
+| Sample rates | `sample-rates.test.mjs` | 8 kHz → 96 kHz: every rate detects Bb1→C5 within **2 cents**, no octave errors, anti-alias cutoff always ≤ 0.62 × decimated Nyquist |
+| Platform advice | `platform.test.mjs` | iPhone / iPadOS / Android Chrome / Firefox / Samsung Internet / desktop detection, and that iOS advice never leaks to Android (no "ringer", no "Safari") or vice versa |
+| Android parity | `android.test.mjs` | Real Chromium with an Android UA, **and with the AudioContext forced to 16 kHz**: Bb1, G2 and C5 all match, no page errors |
 
 Negative controls are not optional here. A matcher that always says yes looks
 exactly like a passing suite; `e2e` therefore asserts that a wrong note and a
@@ -36,14 +39,18 @@ right-note-wrong-octave both **fail** to advance the round.
 
 ## Not verified
 
-Everything device-specific. There is no iPhone in the loop, and all audio is
-synthetic:
+Everything device-specific. There is no phone of any kind in the loop, and all
+audio is synthetic. Android is covered by an emulated user agent and a forced
+16 kHz context, which exercises the code paths but not real hardware:
 
 - **iOS audio routing.** With the mic open, older iOS routes playback to the
   earpiece. The app asks for the `play-and-record` session (16.4+) to prevent
   this; untested on hardware.
 - **The silent switch**, mic permission inside a standalone home-screen app,
   and `navigator.wakeLock`.
+- **Android hardware.** The UA and the 16 kHz context are simulated in desktop
+  Chromium. Real device audio routing, speaker level and mic behaviour are
+  untested.
 - **A real bassoon into a real phone mic.** The synthetic model has a weak
   fundamental and formants at 440/1180 Hz; a real reed, a real room and a real
   mic will differ. Turn on Diagnostics on the device to see frequency, cents,
@@ -51,6 +58,15 @@ synthetic:
 
 The cheapest way to close this gap is a phone recording of a few sustained
 notes, dropped into `test/wav/` and replayed through `e2e.test.mjs`.
+
+**Decimation is derived from the sample rate, not hardcoded.** This was a real
+bug, not a precaution. With the old fixed factor of 4, an Android-style 16 kHz
+microphone decimated to 4 kHz — Nyquist 2 kHz — while the anti-alias filter
+still passed to 3.4 kHz. Harmonics folded onto non-harmonic frequencies and
+**C5 was reported as 261.6 Hz, exactly an octave low, on every frame**. Low
+notes survived, which is what made it a nasty failure: it would have looked
+like the app merely disliked high notes. `sample-rates.test.mjs` guards the
+derivation; keep the cutoff below the decimated Nyquist if you touch it.
 
 ## Two findings worth keeping
 

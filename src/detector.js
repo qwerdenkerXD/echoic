@@ -10,10 +10,28 @@
  * can, and it leaves Bb1 (58.27 Hz) untouched.
  */
 
-const LP_CUTOFF = 3400;
+const TARGET_DEC_RATE = 12000;   // must match yin-processor.js
+const LP_CUTOFF_MAX = 3400;      // Hz, plenty of harmonics for YIN
+const LP_CUTOFF_FRACTION = 0.31; // of the decimated rate, ~0.62 of its Nyquist
 const LP_STAGES = 3;
 const HP_CUTOFF = 30;
 const NOTCH_Q = 8;
+
+/** Decimation factor for a given rate. Must match yin-processor.js. */
+export function decimationFor(sampleRate) {
+  return Math.max(1, Math.round(sampleRate / TARGET_DEC_RATE));
+}
+
+/**
+ * Anti-alias cutoff for the decimated rate. At 44.1/48 kHz this stays a flat
+ * 3.4 kHz, exactly as before. It only bites on devices that open the mic at a
+ * low rate -- common on Android -- where a fixed 3.4 kHz would sit above the
+ * decimated Nyquist and fold harmonics onto non-harmonic frequencies.
+ */
+export function lowpassFor(sampleRate) {
+  const decRate = sampleRate / decimationFor(sampleRate);
+  return Math.min(LP_CUTOFF_MAX, decRate * LP_CUTOFF_FRACTION);
+}
 
 export class Detector {
   constructor() {
@@ -75,10 +93,11 @@ export class Detector {
       this.notch = notch;
     }
 
+    const lpCutoff = lowpassFor(ctx.sampleRate);
     for (let i = 0; i < LP_STAGES; i++) {
       const lp = ctx.createBiquadFilter();
       lp.type = 'lowpass';
-      lp.frequency.value = LP_CUTOFF;
+      lp.frequency.value = lpCutoff;
       tail.connect(lp);
       tail = lp;
     }
@@ -87,6 +106,7 @@ export class Detector {
       numberOfInputs: 1,
       numberOfOutputs: 1,
       outputChannelCount: [1],
+      processorOptions: { dec: decimationFor(ctx.sampleRate) },
     });
     tail.connect(this.node);
 
