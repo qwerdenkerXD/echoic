@@ -35,7 +35,7 @@ await page.addInitScript(() => localStorage.setItem('echoic.settings.v1', JSON.s
   flats:true, timbre:'warm', volume:0.2, toneSeconds:0.4, autoReplaySeconds:2,
   showTargetName:false, showLiveNote:false, successSound:true, mainsHz:50,
   sensitivity:4, stableFrames:4, diagnostics:false })));
-await page.goto('http://localhost:8931/index.html');
+await page.goto((process.env.BASE_URL || 'http://localhost:8931').replace(/\/$/, '') + '/index.html');
 await page.click('#btn-start');
 await page.waitForSelector('#trainer:not([hidden])');
 

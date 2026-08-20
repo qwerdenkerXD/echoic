@@ -15,6 +15,8 @@ hidden by default**, so the only thing you can act on is the sound. Turning
 "Show the target note's name" on in Settings quietly converts the app back into
 a reading exercise — leave it off, and use **Reveal** only when genuinely stuck.
 
+**Live: <https://byfra.nz/echoic/>**
+
 Installable: open it in Safari on iOS and *Share → Add to Home Screen*. It then
 runs full-screen, keeps the screen awake while you practise, and works offline.
 
@@ -103,10 +105,23 @@ npm install          # playwright-core, for the browser suites only
 
 ## Deployment
 
-Static files only, no build step. Serve the repository root over **HTTPS** —
-`getUserMedia` refuses to run otherwise, and that includes an iOS home-screen
-web app. GitHub Pages from the default branch is enough. `.nojekyll` is present
-so the `src/` directory is served as-is.
+Static files only, no build step. Deployed by GitHub Pages from `main`, root
+path, reached through the account's custom domain at <https://byfra.nz/echoic/>.
+`.nojekyll` is present so the `src/` directory is served as-is.
+
+Serving over **HTTPS is not optional**: `getUserMedia` refuses to run otherwise,
+including inside an iOS home-screen web app. Pages leaves `https_enforced` off
+when a custom domain is in play, so it was switched on explicitly:
+
+```sh
+gh api -X PUT repos/qwerdenkerXD/echoic/pages -F https_enforced=true
+```
+
+The browser suites can be pointed at any deployment:
+
+```sh
+BASE_URL=https://byfra.nz/echoic node test/e2e.test.mjs
+```
 
 To ship a change, bump `CACHE` in `sw.js`; otherwise the service worker will
 keep serving the old shell.

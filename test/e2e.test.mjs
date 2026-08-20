@@ -22,7 +22,8 @@ function findChrome() {
 
 
 const CHROME = process.env.CHROME || findChrome();
-const APP_URL = 'http://localhost:8931/index.html';
+// Defaults to the local dev server; set BASE_URL to test a deployment.
+const APP_URL = (process.env.BASE_URL || 'http://localhost:8931') .replace(/\/$/, '') + '/index.html';
 const WAV = (n) => `${WAVDIR}/${n}.wav`;
 
 const CASES = [
