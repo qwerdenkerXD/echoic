@@ -1,6 +1,6 @@
 // Cache-first shell so the trainer works with no signal (a practice room is
 // usually the worst place for reception). Bump CACHE to ship an update.
-const CACHE = 'echoic-v1';
+const CACHE = 'echoic-v2';
 const ASSETS = [
   './', './index.html', './styles.css', './manifest.webmanifest',
   './src/app.js', './src/music.js', './src/detector.js',

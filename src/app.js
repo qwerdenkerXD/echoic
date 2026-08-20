@@ -5,12 +5,16 @@ import { PRESETS, DEFAULTS, loadSettings, saveSettings, resetSettings } from './
 
 const $ = (id) => document.getElementById(id);
 
+const MAX_MISSES = 2;          // dead frames tolerated inside a held note
+const MAX_SPREAD_CENTS = 300;  // wider than this is a slide, not a note
+
 const state = {
   settings: loadSettings(),
   phase: 'idle',            // idle | prompting | listening | matched | paused
   target: null,             // midi number
   previous: null,
-  stable: 0,
+  recent: [],               // cents offsets of the last N usable detections
+  misses: 0,
   roundStart: 0,
   replayTimer: null,
   peeked: false,
@@ -79,7 +83,7 @@ async function nextRound() {
   clearReplay();
   state.target = pickTarget();
   state.previous = state.target;
-  state.stable = 0;
+  resetHold();
   state.peeked = false;
   setPhase('prompting');
   renderTarget();
@@ -177,8 +181,16 @@ function onPitch(p) {
   renderMeter(p);
   renderDiagnostics(p);
 
-  if (state.phase !== 'listening') { state.stable = 0; return; }
-  if (!p.usable) { state.stable = 0; renderLive(null); return; }
+  if (state.phase !== 'listening') { resetHold(); return; }
+
+  // A short gap is a breath or a bow change, not the end of the note. Only give
+  // up on the run after a few consecutive dead frames.
+  if (!p.usable) {
+    if (++state.misses > MAX_MISSES) resetHold();
+    renderLive(null);
+    return;
+  }
+  state.misses = 0;
 
   const m = matchesTarget(p.freq, state.target, {
     a4: state.settings.a4,
@@ -186,14 +198,34 @@ function onPitch(p) {
     toleranceCents: state.settings.toleranceCents,
   });
   renderLive(p, m);
-  if (!m) { state.stable = 0; return; }
+  if (!m) { resetHold(); return; }
 
-  if (m.ok) {
-    state.stable += 1;
-    if (state.stable >= state.settings.stableFrames) onMatched();
-  } else {
-    state.stable = 0;
-  }
+  // Judge the *median* of the recent window rather than demanding an unbroken
+  // run of in-tolerance frames. Vibrato swings a held note in and out of a
+  // 50-cent window many times a second; its median sits right on the note. The
+  // spread guard stops a scoop or a passing note from qualifying.
+  const window = state.settings.stableFrames;
+  state.recent.push(m.cents);
+  if (state.recent.length > window) state.recent.shift();
+  if (state.recent.length < window) return;
+
+  const sorted = [...state.recent].sort((a, b) => a - b);
+  const median = sorted[Math.floor(sorted.length / 2)];
+  const spread = sorted[sorted.length - 1] - sorted[0];
+  if (Math.abs(median) <= state.settings.toleranceCents && spread <= MAX_SPREAD_CENTS) onMatched();
+}
+
+function resetHold() {
+  state.recent.length = 0;
+  state.misses = 0;
+}
+
+/** How many in-tolerance frames the window currently holds, for the progress ring. */
+function holdProgress() {
+  if (!state.settings.stableFrames) return 0;
+  const tol = state.settings.toleranceCents;
+  const hits = state.recent.reduce((n, c) => n + (Math.abs(c) <= tol ? 1 : 0), 0);
+  return Math.min(1, hits / state.settings.stableFrames);
 }
 
 // --------------------------------------------------------------------- render
@@ -227,7 +259,7 @@ function renderLive(p, m) {
   if (!p || !p.usable) {
     el.textContent = state.settings.showLiveNote ? '—' : '';
     needle.style.opacity = '0';
-    $('ring').style.setProperty('--fill', String(state.stable / state.settings.stableFrames));
+    $('ring').style.setProperty('--fill', String(holdProgress()));
     return;
   }
   const midi = Math.round(freqToMidi(p.freq, state.settings.a4));
@@ -245,7 +277,7 @@ function renderLive(p, m) {
     needle.style.transform = `translateX(${(pos * 50).toFixed(1)}%)`;
     needle.classList.toggle('near', Math.abs(m.cents) <= state.settings.toleranceCents);
   }
-  $('ring').style.setProperty('--fill', String(state.stable / state.settings.stableFrames));
+  $('ring').style.setProperty('--fill', String(holdProgress()));
 }
 
 function renderDiagnostics(p) {

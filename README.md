@@ -41,8 +41,13 @@ On a desktop keyboard: `r` replay, `p` reveal, `s` skip, `space` pause.
   if the goal is playing melodies by ear rather than absolute placement.
 - **Tolerance** — how far off you may be and still count, 10–50 cents. 50 means
   "nearest note wins"; tighten it once the notes themselves are easy.
-- **Hold for** — how long the pitch must stay right before it counts. Stops a
-  scoop or a neighbouring note in passing from registering as a hit.
+- **Hold for** — the size of the window the match is judged over. A note counts
+  when the *median* of the last N detections sits inside tolerance and their
+  spread stays under 300 cents. Judging the median rather than demanding an
+  unbroken run matters for anything with vibrato: vibrato swings a correctly
+  held note in and out of a 50-cent window several times a second, while its
+  median sits right on the note. The spread guard is what still rejects a scoop,
+  a slide, or a neighbouring note in passing.
 - **Mains notch** — 50 Hz in Europe. See below; do not switch this off casually.
 - **A4 reference** — set it to whatever your ensemble tunes to (442/443 are
   common) so the app agrees with the people you play with.
@@ -97,6 +102,12 @@ npm install          # playwright-core, for the browser suites only
   silence and white noise.
 - `mains-notch.test.mjs` — shows the hum false positive and that the notch
   removes it without shifting the low notes.
+- `voice.test.mjs` — the Voice presets, using a source-filter voice model rather
+  than a bassoon spectrum: three vowels across both ranges, plus vibrato,
+  scooped onsets, 2% jitter, breathiness and quiet singing. It replays the app's
+  actual gate and hold rule, so each case answers "would the round have
+  advanced?" rather than merely "was the frequency right?". Vibrato up to ±80
+  cents matches; ±120 cents deliberately does not, since that is a slide.
 - `e2e.test.mjs` — drives the real page in Chromium with a **fake microphone**
   fed from generated WAVs. Includes negative controls: a wrong note and a right
   note in the wrong octave must *not* advance the round.

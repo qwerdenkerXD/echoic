@@ -10,6 +10,7 @@ run "note math"                 node music.test.mjs
 run "detector accuracy"         node detector-accuracy.test.mjs
 run "detector stress"           node detector-stress.test.mjs
 run "mains notch"               node mains-notch.test.mjs
+run "voice presets"             node voice.test.mjs
 
 if node -e "require.resolve('playwright-core')" 2>/dev/null; then
   python3 make-wavs.py >/dev/null

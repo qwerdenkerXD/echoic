@@ -58,7 +58,7 @@ for (const c of CASES) {
       exactOctave: cfg.exact, toleranceCents: 50, a4: 440, flats: true,
       timbre: 'warm', volume: 0.2, toneSeconds: 0.4, autoReplaySeconds: 0,
       showTargetName: true, showLiveNote: true, successSound: false,
-      mainsHz: 50, sensitivity: 4, stableFrames: 4, diagnostics: true,
+      mainsHz: 50, sensitivity: 4, stableFrames: 5, diagnostics: true,
     }));
   }, { target: c.target, exact: c.exact });
 

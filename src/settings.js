@@ -25,7 +25,7 @@ export const DEFAULTS = {
   successSound: true,
   mainsHz: 50,
   sensitivity: 4,
-  stableFrames: 4,
+  stableFrames: 5,          // window size for the median hold test; odd is cleaner
   diagnostics: false,
 };
 

@@ -34,7 +34,7 @@ await page.addInitScript(() => localStorage.setItem('echoic.settings.v1', JSON.s
   preset:'custom', lowMidi:43, highMidi:43, exactOctave:true, toleranceCents:50, a4:440,
   flats:true, timbre:'warm', volume:0.2, toneSeconds:0.4, autoReplaySeconds:2,
   showTargetName:false, showLiveNote:false, successSound:true, mainsHz:50,
-  sensitivity:4, stableFrames:4, diagnostics:false })));
+  sensitivity:4, stableFrames:5, diagnostics:false })));
 await page.goto((process.env.BASE_URL || 'http://localhost:8931').replace(/\/$/, '') + '/index.html');
 await page.click('#btn-start');
 await page.waitForSelector('#trainer:not([hidden])');
