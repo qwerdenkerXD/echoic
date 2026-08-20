@@ -32,6 +32,8 @@ BASE_URL=https://byfra.nz/echoic node e2e.test.mjs   # against the deployment
 | Sample rates | `sample-rates.test.mjs` | 8 kHz → 96 kHz: every rate detects Bb1→C5 within **2 cents**, no octave errors, anti-alias cutoff always ≤ 0.62 × decimated Nyquist |
 | Platform advice | `platform.test.mjs` | iPhone / iPadOS / Android Chrome / Firefox / Samsung Internet / desktop detection, and that iOS advice never leaks to Android (no "ringer", no "Safari") or vice versa |
 | Android parity | `android.test.mjs` | Real Chromium with an Android UA, **and with the AudioContext forced to 16 kHz**: Bb1, G2 and C5 all match, no page errors |
+| Permission failures | `permissions.test.mjs` | Denial in a tab and in a **real standalone window** (`--app=`, genuine `display-mode: standalone`); the constraint ladder stepping down twice and still detecting; a denial never retried |
+| Installability | `manifest.test.mjs` | Chrome's own `Page.getAppManifest` and `getInstallabilityErrors`; every icon and screenshot fetched; SW active and scoping start_url; **shell loads offline** |
 
 Negative controls are not optional here. A matcher that always says yes looks
 exactly like a passing suite; `e2e` therefore asserts that a wrong note and a
@@ -48,9 +50,15 @@ audio is synthetic. Android is covered by an emulated user agent and a forced
   this; untested on hardware.
 - **The silent switch**, mic permission inside a standalone home-screen app,
   and `navigator.wakeLock`.
-- **Android hardware.** The UA and the 16 kHz context are simulated in desktop
-  Chromium. Real device audio routing, speaker level and mic behaviour are
-  untested.
+- **Android hardware.** The UA, the 16 kHz context and standalone mode are all
+  simulated in desktop Chromium. Real device audio routing, speaker level and
+  mic behaviour are untested.
+- **The Android install warning reported on 2026-08-21 is unexplained.** Chrome
+  reports the manifest as clean and installable, all assets resolve, the service
+  worker is active and the shell loads offline. The manifest has since been made
+  path-independent (no hardcoded `/echoic/`, `id` omitted so identity defaults
+  to `start_url`) and given screenshots, but without the exact warning text the
+  cause is not confirmed.
 - **A real bassoon into a real phone mic.** The synthetic model has a weak
   fundamental and formants at 440/1180 Hz; a real reed, a real room and a real
   mic will differ. Turn on Diagnostics on the device to see frequency, cents,
@@ -58,6 +66,16 @@ audio is synthetic. Android is covered by an emulated user agent and a forced
 
 The cheapest way to close this gap is a phone recording of a few sustained
 notes, dropped into `test/wav/` and replayed through `e2e.test.mjs`.
+
+**Microphone advice must know where it is running.** A real Android device was
+told to use "the icon next to the address bar" while running the installed app,
+which has no address bar. Worse, the likeliest reason no prompt appeared is that
+the *browser* lacks Android's own microphone permission, in which case no site
+setting can help. Advice is now chosen from `display-mode` and from how fast the
+rejection came back: a refusal too quick for a dialog leads with the system
+permission. `permissions.test.mjs` pins both, using a real standalone window --
+CDP `display-mode` emulation is silently ignored by this Chromium, so an earlier
+version of that test passed for the wrong reason.
 
 **Decimation is derived from the sample rate, not hardcoded.** This was a real
 bug, not a precaution. With the old fixed factor of 4, an Android-style 16 kHz

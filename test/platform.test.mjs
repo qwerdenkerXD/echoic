@@ -1,7 +1,8 @@
 /**
  * The platform module decides what the user is told: how to install, and what
- * to do when the microphone is refused. Wrong advice is worse than none, so
- * each branch is pinned here against real user-agent strings.
+ * to do when the microphone is refused. Wrong advice is worse than none -- a
+ * real device sent the user to "the icon next to the address bar" while running
+ * an installed app, which has no address bar. Every branch is pinned here.
  */
 const UA = {
   iphone: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1',
@@ -13,70 +14,112 @@ const UA = {
   linux:  'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
 };
 
-function stub({ ua, touchPoints = 0, secure = true, standalone = false }) {
+function stub({ ua, touchPoints = 0, secure = true, standalone = false, permission = null }) {
   Object.defineProperty(globalThis, 'navigator', {
-    value: { userAgent: ua, maxTouchPoints: touchPoints,
-             mediaDevices: secure ? { getUserMedia: () => {} } : undefined },
+    value: {
+      userAgent: ua, maxTouchPoints: touchPoints,
+      mediaDevices: secure ? { getUserMedia: () => {} } : undefined,
+      permissions: permission ? { query: async () => ({ state: permission }) } : undefined,
+    },
     configurable: true, writable: true,
   });
   Object.defineProperty(globalThis, 'window', {
-    value: { isSecureContext: secure, navigator: { standalone },
-             matchMedia: () => ({ matches: false }) },
+    value: {
+      isSecureContext: secure, navigator: { standalone: false },
+      matchMedia: (q) => ({ matches: standalone && q.includes('standalone') }),
+    },
     configurable: true, writable: true,
   });
 }
 
 let fails = 0;
 const eq = (label, got, want) => {
-  if (got !== want) { console.log(`  FAIL ${label}\n       got  ${got}\n       want ${want}`); fails++; }
-  else console.log(`  ok   ${label} -> ${want}`);
+  if (got !== want) { console.log(`  FAIL ${label}\n       got  ${JSON.stringify(got)}\n       want ${JSON.stringify(want)}`); fails++; }
+  else console.log(`  ok   ${label}`);
 };
-const has = (label, got, needle) => {
-  if (!String(got).includes(needle)) { console.log(`  FAIL ${label}: ${got}`); fails++; }
+const yes = (label, cond, detail = '') => {
+  if (!cond) { console.log(`  FAIL ${label} ${detail}`); fails++; }
   else console.log(`  ok   ${label}`);
 };
 
 stub({ ua: UA.linux });
-const { detectPlatform, installHint, explainMicError, isSecure } = await import('../src/platform.js');
+const mod = await import('../src/platform.js');
+const { detectPlatform, installHint, explainMicError, isSecure, isStandalone, micPermissionState } = mod;
 
 console.log('platform detection');
-stub({ ua: UA.iphone });                        eq('iPhone', detectPlatform(), 'ios');
-stub({ ua: UA.ipad, touchPoints: 5 });          eq('iPadOS (masquerades as Mac)', detectPlatform(), 'ios');
-stub({ ua: UA.mac, touchPoints: 0 });           eq('desktop Mac', detectPlatform(), 'desktop');
-stub({ ua: UA.androidChrome });                 eq('Android Chrome', detectPlatform(), 'android');
-stub({ ua: UA.androidFirefox });                eq('Android Firefox', detectPlatform(), 'android');
-stub({ ua: UA.samsung });                       eq('Samsung Internet', detectPlatform(), 'android');
-stub({ ua: UA.linux });                         eq('Linux desktop', detectPlatform(), 'desktop');
+stub({ ua: UA.iphone });               eq('iPhone', detectPlatform(), 'ios');
+stub({ ua: UA.ipad, touchPoints: 5 }); eq('iPadOS masquerading as Mac', detectPlatform(), 'ios');
+stub({ ua: UA.mac });                  eq('desktop Mac', detectPlatform(), 'desktop');
+stub({ ua: UA.androidChrome });        eq('Android Chrome', detectPlatform(), 'android');
+stub({ ua: UA.androidFirefox });       eq('Android Firefox', detectPlatform(), 'android');
+stub({ ua: UA.samsung });              eq('Samsung Internet', detectPlatform(), 'android');
+stub({ ua: UA.linux });                eq('Linux desktop', detectPlatform(), 'desktop');
 
-console.log('\ninstall hints are platform-appropriate');
-has('iOS mentions Add to Home Screen', installHint('ios'), 'Add to Home Screen');
-has('iOS mentions the ringer switch', installHint('ios'), 'ringer');
-has('Android mentions media volume', installHint('android'), 'media volume');
-has('desktop does not mention a ringer switch',
-    installHint('desktop').includes('ringer') ? 'LEAKED' : 'clean', 'clean');
-has('Android does not mention a ringer switch',
-    installHint('android').includes('ringer') ? 'LEAKED' : 'clean', 'clean');
-has('Android does not send you to Safari',
-    installHint('android').includes('Safari') ? 'LEAKED' : 'clean', 'clean');
+console.log('\nstandalone detection and install hints');
+stub({ ua: UA.androidChrome, standalone: true });
+eq('display-mode standalone detected', isStandalone(), true);
+yes('installed app is not told to install again', !/To install/.test(installHint('android')), installHint('android'));
+stub({ ua: UA.androidChrome, standalone: false });
+yes('Android browser mentions media volume', installHint('android').includes('media volume'));
+yes('Android never mentions the ringer switch', !installHint('android').includes('ringer'));
+yes('Android never mentions Safari', !installHint('android').includes('Safari'));
+yes('iOS mentions Add to Home Screen', installHint('ios').includes('Add to Home Screen'));
 
-console.log('\nmicrophone errors give actionable, platform-correct advice');
+const denied = { name: 'NotAllowedError' };
+const first = (h) => h.steps[0];
+const all = (h) => h.steps.join(' | ');
+
+console.log('\nTHE BUG: installed app must never be sent to the address bar');
+stub({ ua: UA.androidChrome, standalone: true });
+{
+  const h = explainMicError(denied, { platform: 'android', standalone: true });
+  yes('android/installed: first step is Android Settings', first(h).includes('Android Settings'), first(h));
+  yes('android/installed: first step has no address bar', !first(h).includes('address bar'), first(h));
+  yes('android/installed: names the app itself', all(h).includes('Echoic'));
+}
+{
+  const h = explainMicError(denied, { platform: 'ios', standalone: true });
+  yes('ios/installed: goes to iOS Settings > Echoic', first(h).includes('Echoic'), first(h));
+  yes('ios/installed: does not say Safari first', !first(h).includes('Safari'), first(h));
+}
+{
+  const h = explainMicError(denied, { platform: 'desktop', standalone: true });
+  yes('desktop/installed: first step has no address bar', !first(h).includes('address bar'), first(h));
+}
+
+console.log('\nno dialog shown => lead with the system-level block');
+{
+  const shown = explainMicError(denied, { platform: 'android', standalone: false, noPromptShown: false });
+  const silent = explainMicError(denied, { platform: 'android', standalone: false, noPromptShown: true });
+  yes('prompt shown: site setting first', first(shown).includes('address bar'), first(shown));
+  yes('no prompt: OS permission first', first(silent).includes('Android Settings'), first(silent));
+  yes('no prompt: title says no dialog appeared', silent.title.includes('no permission dialog'), silent.title);
+  yes('both still offer the other route', all(shown).includes('Android Settings') && all(silent).includes('address bar'));
+}
+
+console.log('\nother failures are named accurately');
 stub({ ua: UA.androidChrome });
-has('Android denial -> address bar', explainMicError({ name: 'NotAllowedError' }, 'android'), 'address bar');
-stub({ ua: UA.iphone });
-has('iOS denial -> Settings', explainMicError({ name: 'NotAllowedError' }, 'ios'), 'Settings');
-has('iOS denial does not mention the address bar',
-    explainMicError({ name: 'NotAllowedError' }, 'ios').includes('address bar') ? 'LEAKED' : 'clean', 'clean');
-has('no microphone', explainMicError({ name: 'NotFoundError' }, 'android'), 'No microphone');
-has('microphone busy (common on Android)', explainMicError({ name: 'NotReadableError' }, 'android'), 'busy');
-has('overconstrained', explainMicError({ name: 'OverconstrainedError' }, 'android'), 'another input device');
-has('unknown error falls back to its message',
-    explainMicError({ name: 'WeirdError', message: 'kaboom' }, 'desktop'), 'kaboom');
+yes('no microphone', explainMicError({ name: 'NotFoundError' }).title.includes('No microphone'));
+yes('busy microphone', explainMicError({ name: 'NotReadableError' }).title.includes('in use'));
+yes('busy names the Android cause', all(explainMicError({ name: 'NotReadableError' })).includes('Android'));
+yes('overconstrained mentions the fallback', all(explainMicError({ name: 'OverconstrainedError' })).includes('fallback'));
+yes('abort suggests retry', all(explainMicError({ name: 'AbortError' })).includes('Try again'));
+yes('unknown surfaces the message', all(explainMicError({ name: 'Weird', message: 'kaboom' })).includes('kaboom'));
+yes('every branch offers at least one step',
+  [ 'NotAllowedError','NotFoundError','NotReadableError','OverconstrainedError','AbortError','Weird' ]
+    .every((n) => explainMicError({ name: n }).steps.length > 0));
 
 console.log('\ninsecure context is caught before anything else');
 stub({ ua: UA.androidChrome, secure: false });
 eq('isSecure() false on http', isSecure(), false);
-has('insecure beats the error name', explainMicError({ name: 'NotAllowedError' }, 'android'), 'HTTPS');
-has('insecure with no error at all', explainMicError(null, 'android'), 'HTTPS');
+yes('insecure beats the error name', explainMicError(denied).title.includes('HTTPS'));
+yes('insecure with no error at all', explainMicError(null).title.includes('HTTPS'));
+
+console.log('\npermission state query degrades gracefully');
+stub({ ua: UA.androidChrome, permission: 'denied' });
+eq('reports denied', await micPermissionState(), 'denied');
+stub({ ua: UA.androidChrome });
+eq('unsupported -> unknown', await micPermissionState(), 'unknown');
 
 console.log(fails ? `\n${fails} platform check(s) FAILED` : '\nall platform checks passed');
 process.exit(fails ? 1 : 0);

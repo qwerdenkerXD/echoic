@@ -178,6 +178,17 @@ lives in `src/platform.js` and is chosen at runtime.
 - Turn up the **media** volume, not the ringer volume.
 - `NotReadableError` ("microphone is busy") is more common here than elsewhere;
   another app holding the mic is the usual cause, and the app names that.
+- **The browser holds an OS-level microphone permission of its own.** If that is
+  denied in Android Settings, `getUserMedia` fails instantly and *no web prompt
+  is ever shown*, so no site setting can rescue it. When the app sees a refusal
+  too fast for a dialog to have appeared, it leads with that route.
+- Some devices refuse a stream they cannot configure. The app asks for raw audio
+  first and steps down to plain `audio: true` rather than giving up; Diagnostics
+  says which request succeeded.
+
+**Installed apps have no address bar.** Advice that points at site settings is
+useless once the app is on the home screen, so the guidance switches to the
+system app-permission path whenever `display-mode: standalone` is active.
 
 ## Prior art in this repo family
 

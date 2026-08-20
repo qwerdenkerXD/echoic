@@ -1,17 +1,27 @@
 {
-  "id": "/echoic/",
   "name": "Echoic",
   "short_name": "Echoic",
   "description": "An ear trainer that plays a note and waits for you to play it back.",
-  "start_url": "./index.html",
+  "lang": "en",
+  "dir": "ltr",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
   "orientation": "portrait",
   "background_color": "#11131a",
   "theme_color": "#11131a",
+  "categories": ["education", "music"],
+  "prefer_related_applications": false,
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
     { "src": "icons/icon-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "screenshots": [
+    { "src": "screenshots/start.png", "sizes": "412x915", "type": "image/png",
+      "form_factor": "narrow", "label": "It plays a note; you play it back" },
+    { "src": "screenshots/listening.png", "sizes": "412x915", "type": "image/png",
+      "form_factor": "narrow", "label": "Listening for the note you played" }
   ]
 }

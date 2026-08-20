@@ -1,8 +1,9 @@
 import { midiToFreq, midiName, midiPitchClass, matchesTarget, freqToMidi, centsOff } from './music.js';
-import { Detector } from './detector.js';
+import { Detector, requestMicrophone } from './detector.js';
 import { ToneEngine } from './tone.js';
 import { PRESETS, DEFAULTS, loadSettings, saveSettings, resetSettings } from './settings.js';
-import { detectPlatform, installHint, explainMicError, isSecure } from './platform.js';
+import { detectPlatform, installHint, explainMicError, isSecure, isStandalone, micPermissionState }
+  from './platform.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -47,22 +48,33 @@ function pickTarget() {
 
 async function startSession() {
   setStatus('Starting audio…');
+  hideStartError();
   try {
+    // Create and kick the AudioContext synchronously, before any await, so the
+    // autoplay policy still sees the user activation from the tap. resume()
+    // is only awaited after the microphone request, which may sit on a dialog.
     if (!ctx) {
       ctx = new (window.AudioContext || window.webkitAudioContext)();
       tone = new ToneEngine(ctx);
     }
-    if (ctx.state === 'suspended') await ctx.resume();
+    const resuming = ctx.state === 'suspended' ? ctx.resume() : Promise.resolve();
+
+    const { stream, relaxed } = await requestMicrophone();
+    await resuming;
     tone.setVolume(state.settings.volume);
 
-    const info = await detector.start(ctx, { mainsHz: state.settings.mainsHz });
+    const info = await detector.start(ctx, { mainsHz: state.settings.mainsHz, stream });
     applyDetectorSettings();
     detector.onPitch = onPitch;
 
     $('diag-rate').textContent =
       `${info.sampleRate} Hz /${info.decimation} -> ${info.decimatedRate.toFixed(0)} Hz | ` +
       `${info.fMin.toFixed(1)}-${info.fMax.toFixed(0)} Hz | ${info.windowMs.toFixed(0)} ms window`;
-    $('diag-platform').textContent = `${PLATFORM} | ${navigator.userAgent.slice(0, 60)}`;
+    $('diag-platform').textContent =
+      `${PLATFORM}${isStandalone() ? ' (installed)' : ' (browser)'} | ${navigator.userAgent.slice(0, 48)}`;
+    $('diag-mic').textContent = relaxed
+      ? 'fallback constraints — device audio processing may be active'
+      : 'raw (processing disabled)';
 
     requestWakeLock();
     $('start-screen').hidden = true;
@@ -70,9 +82,36 @@ async function startSession() {
     nextRound();
   } catch (err) {
     setStatus('');
-    $('start-error').textContent = explainMicError(err, PLATFORM);
-    $('start-error').hidden = false;
+    showStartError(err);
   }
+}
+
+function hideStartError() {
+  $('start-error').hidden = true;
+}
+
+/** Render the structured advice, and say plainly what the browser reports. */
+async function showStartError(err) {
+  const help = explainMicError(err, {
+    platform: PLATFORM,
+    standalone: isStandalone(),
+    noPromptShown: !!(err && err.noPromptShown),
+  });
+  $('start-error-title').textContent = help.title;
+  const list = $('start-error-steps');
+  list.innerHTML = '';
+  for (const step of help.steps) {
+    const li = document.createElement('li');
+    li.textContent = step;
+    list.appendChild(li);
+  }
+  const state = await micPermissionState();
+  if (state !== 'unknown') {
+    const li = document.createElement('li');
+    li.textContent = `The browser currently reports microphone permission as “${state}”.`;
+    list.appendChild(li);
+  }
+  $('start-error').hidden = false;
 }
 
 function applyDetectorSettings() {
@@ -457,10 +496,8 @@ window.addEventListener('appinstalled', () => {
 
 function wire() {
   $('platform-hint').textContent = installHint(PLATFORM);
-  if (!isSecure()) {
-    $('start-error').textContent = explainMicError(null, PLATFORM);
-    $('start-error').hidden = false;
-  }
+  if (!isSecure()) showStartError(null);
+  $('btn-retry').addEventListener('click', startSession);
   $('btn-install').addEventListener('click', async () => {
     if (!installPrompt) return;
     installPrompt.prompt();

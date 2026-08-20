@@ -33,6 +33,54 @@ export function lowpassFor(sampleRate) {
   return Math.min(LP_CUTOFF_MAX, decRate * LP_CUTOFF_FRACTION);
 }
 
+/**
+ * Constraint ladder, most specific first.
+ *
+ * The processing flags are the ones that matter: all three mangle the low
+ * frequencies a bassoon lives in. But some Android devices refuse a stream they
+ * cannot configure, and a refused stream is far worse than a processed one, so
+ * we step down rather than give up.
+ */
+const CONSTRAINT_LADDER = [
+  { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 },
+  { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+  true,
+];
+
+/**
+ * Ask for the microphone, stepping down through the ladder on device-side
+ * failures. A denial is never retried: it would only prompt twice.
+ *
+ * Rejections are tagged with `noPromptShown` when they came back too fast for a
+ * dialog to have been on screen, which distinguishes a system-level block from
+ * a user tapping "no".
+ */
+export async function requestMicrophone() {
+  if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) {
+    const err = new Error('getUserMedia is unavailable in this context');
+    err.name = 'SecurityError';
+    throw err;
+  }
+  let lastErr = null;
+  for (let i = 0; i < CONSTRAINT_LADDER.length; i++) {
+    const started = (performance && performance.now) ? performance.now() : Date.now();
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: CONSTRAINT_LADDER[i],
+        video: false,
+      });
+      return { stream, relaxed: i > 0 };
+    } catch (err) {
+      const elapsed = ((performance && performance.now) ? performance.now() : Date.now()) - started;
+      try { err.noPromptShown = elapsed < 250; } catch { /* frozen error object */ }
+      lastErr = err;
+      if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError'
+          || err.name === 'SecurityError') throw err;
+    }
+  }
+  throw lastErr;
+}
+
 export class Detector {
   constructor() {
     this.ctx = null;
@@ -51,7 +99,9 @@ export class Detector {
 
   get running() { return !!this.node; }
 
-  async start(ctx, { mainsHz = 50 } = {}) {
+  /** `stream` may be supplied by the caller, which is how the app keeps the
+   *  permission request inside the original user gesture. */
+  async start(ctx, { mainsHz = 50, stream = null } = {}) {
     if (this.node) return this.info;
     this.ctx = ctx;
 
@@ -61,16 +111,7 @@ export class Detector {
       try { navigator.audioSession.type = 'play-and-record'; } catch { /* not fatal */ }
     }
 
-    this.stream = await navigator.mediaDevices.getUserMedia({
-      audio: {
-        // These three all mangle low frequencies, and a bassoon lives there.
-        echoCancellation: false,
-        noiseSuppression: false,
-        autoGainControl: false,
-        channelCount: 1,
-      },
-      video: false,
-    });
+    this.stream = stream || (await requestMicrophone()).stream;
 
     await ctx.audioWorklet.addModule(new URL('./yin-processor.js', import.meta.url));
 

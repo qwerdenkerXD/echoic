@@ -1,12 +1,14 @@
 // Cache-first shell so the trainer works with no signal (a practice room is
 // usually the worst place for reception). Bump CACHE to ship an update.
-const CACHE = 'echoic-v3';
+const CACHE = 'echoic-v5';
 const ASSETS = [
   './', './index.html', './styles.css', './manifest.webmanifest',
   './src/app.js', './src/music.js', './src/detector.js',
   './src/tone.js', './src/settings.js', './src/yin-processor.js',
+  './icons/icon-192.png', './icons/icon-512.png', './icons/icon-512-maskable.png',
+  './icons/apple-touch-icon.png',
+  './screenshots/start.png', './screenshots/listening.png',
   './src/platform.js',
-  './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png',
 ];
 
 self.addEventListener('install', (e) => {

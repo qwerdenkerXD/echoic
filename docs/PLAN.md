@@ -28,6 +28,13 @@ Diagnostics panel on — it now reports the platform and the full pipeline
 5. **On Android specifically:** check the sample rate the pipeline reports. If
    it is 16 kHz, the adaptive decimation is doing its job; if high notes still
    misbehave there, that is the first place to look.
+6. **If the microphone is refused**, read the on-screen steps: they now differ
+   between browser and installed app, and lead with Android's own app permission
+   when no dialog appeared. Diagnostics reports the live permission state.
+
+**Open:** an Android install produced a warning whose text was not captured.
+Chrome considers the manifest clean (see VERIFY.md), so reproducing it needs the
+exact wording or a screenshot.
 
 If detection misbehaves, record a few sustained notes on the phone, drop the
 WAVs into `test/wav/` and replay them through `e2e.test.mjs`. That converts a
